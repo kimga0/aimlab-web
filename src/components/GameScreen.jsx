@@ -23,6 +23,7 @@ export default function GameScreen({ settings, onExit, onRecord }) {
     secondsLeft: settings.duration,
   })
   const [results, setResults] = useState(null)
+  const [locked, setLocked] = useState(false)
 
   useEffect(() => {
     initAudio()
@@ -32,6 +33,7 @@ export default function GameScreen({ settings, onExit, onRecord }) {
       settings: settingsRef.current,
       onPhase: (p) => setPhase(p),
       onStats: (s) => setStats(s),
+      onLockState: (v) => setLocked(v),
       onRoundEnd: (res) => {
         setResults(res)
         onRecord(res)
@@ -39,6 +41,7 @@ export default function GameScreen({ settings, onExit, onRecord }) {
     })
     engineRef.current = engine
     window.__engine = engine // 调试钩子（供“复制诊断”按钮与自动化测试读取）
+    setLocked(engine.pointerLocked)
     engine.start()
 
     return () => {
@@ -58,7 +61,13 @@ export default function GameScreen({ settings, onExit, onRecord }) {
     <div className="game-screen">
       <canvas ref={canvasRef} className="game-canvas" />
       {phase !== 'over' && (
-        <HUD phase={phase} stats={stats} settings={settings} onExit={onExit} />
+        <HUD
+          phase={phase}
+          stats={stats}
+          settings={settings}
+          locked={locked}
+          onExit={onExit}
+        />
       )}
       {phase === 'over' && results && (
         <ResultsOverlay results={results} onRestart={restart} onExit={onExit} />

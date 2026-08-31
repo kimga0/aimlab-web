@@ -16,8 +16,8 @@ export const DEFAULT_SETTINGS = {
   // 音效
   soundEnabled: true,
   volume: 70,
-  // 指针锁定：提供无边界鼠标移动
-  pointerLock: false,
+  // 指针锁定：无边界鼠标移动（训练器建议开启，避免光标撞到屏幕边缘）
+  pointerLock: true,
   // 3D 背景：grid | starfield | glow
   background: 'grid',
   // 网格与同时目标数
@@ -27,14 +27,33 @@ export const DEFAULT_SETTINGS = {
 }
 
 export const HISTORY_KEY = 'aimlab-web.history'
-export const SETTINGS_KEY = 'aimlab-web.settings'
+export const SETTINGS_KEY = 'aimlab-web.settings.v2'
+const SETTINGS_KEY_OLD = 'aimlab-web.settings'
 
 export function loadSettings() {
+  let saved = null
   try {
-    return { ...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') }
+    saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || 'null')
   } catch {
-    return { ...DEFAULT_SETTINGS }
+    saved = null
   }
+  if (!saved) {
+    // v1 → v2 迁移：保留旧设置，但强制开启鼠标锁定（v1 默认是关闭的）
+    try {
+      saved = JSON.parse(localStorage.getItem(SETTINGS_KEY_OLD) || 'null')
+    } catch {
+      saved = null
+    }
+    if (saved) {
+      saved.pointerLock = true
+      try {
+        localStorage.removeItem(SETTINGS_KEY_OLD)
+      } catch {
+        /* ignore */
+      }
+    }
+  }
+  return { ...DEFAULT_SETTINGS, ...(saved || {}) }
 }
 
 export function saveSettings(settings) {

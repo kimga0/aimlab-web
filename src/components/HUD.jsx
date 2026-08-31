@@ -1,4 +1,4 @@
-export default function HUD({ phase, stats, settings, onExit }) {
+export default function HUD({ phase, stats, settings, locked, onExit }) {
   const s = stats
   const mm = String(Math.floor(s.secondsLeft / 60)).padStart(2, '0')
   const ss = String(s.secondsLeft % 60).padStart(2, '0')
@@ -10,7 +10,7 @@ export default function HUD({ phase, stats, settings, onExit }) {
     const text = JSON.stringify(data)
     const done = () =>
       alert(
-        `已复制诊断数据（${data.total} 条事件 / ${data.suspicious.length} 条可疑大位移）到剪贴板，请粘贴发给开发者。`,
+        `已复制诊断数据（${data.total} 条事件 / ${data.rejected.length} 条被过滤 / ${data.jumps.length} 条跳变）到剪贴板，请粘贴发给开发者。`,
       )
     if (navigator.clipboard?.writeText) {
       navigator.clipboard.writeText(text).then(done, () => {
@@ -23,6 +23,10 @@ export default function HUD({ phase, stats, settings, onExit }) {
 
   return (
     <div className="hud">
+      {settings.pointerLock && !locked && (
+        <div className="hud-lock-hint">鼠标未锁定 — 点击画面重新锁定（Esc 会退出锁定）</div>
+      )}
+
       <div className="hud-tl">
         <div className="hud-score">{s.score}</div>
         <div className="hud-sub">

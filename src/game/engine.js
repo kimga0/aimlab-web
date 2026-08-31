@@ -15,6 +15,7 @@ export class GridshotEngine {
     this.onStats = opts.onStats || (() => {})
     this.onRoundEnd = opts.onRoundEnd || (() => {})
     this.onPhase = opts.onPhase || (() => {})
+    this.onLockState = opts.onLockState || (() => {})
 
     this.phase = 'idle' // idle | countdown | playing | over
     this.rafId = 0
@@ -65,6 +66,7 @@ export class GridshotEngine {
     }
     this._onPointerLockChange = () => {
       this.pointerLocked = document.pointerLockElement === this.canvas
+      this.onLockState(this.pointerLocked)
     }
     this._onCtxMenu = (e) => e.preventDefault()
 
@@ -231,17 +233,24 @@ export class GridshotEngine {
     const mag = Math.hypot(mx, my)
 
     // 假位移过滤：只拦截“异常大”的位移，绝不误伤正常移动。
-    //   1) 点击后 90ms 内的大位移（>60px）视为点击假位移（小位移放行，保证快速连点流畅）；
-    //   2) 单事件位移超过屏幕短边 60%（至少 150px）视为异常尖峰；
+    //   1) 点击后短暂窗口内的大位移（>60px）视为点击假位移（小位移放行，保证快速连点流畅）；
+    //   2) 非锁定模式下，单事件位移超过屏幕短边 60%（至少 150px）视为异常尖峰
+    //      （锁定模式是原始鼠标计数，可能远大于像素，不做此上限，交给孤立尖峰判定）；
     //   3) 大于 120px 的位移先挂起，等下一个事件做“孤立尖峰”判定：
     //      真实甩枪是连续多个大事件（下一个事件也大）→ 放行；
     //      假位移是单个孤立尖峰（下一个事件立即变小）→ 丢弃。
-    if (sinceClick < 90 && mag > 60) {
-      this.recordDiag('move', mx, my, sinceClick, false)
-      return
+    let rejected = false
+    if (this.pointerLocked) {
+      if (sinceClick < 40 && mag > 60) rejected = true
+    } else {
+      if (sinceClick < 90 && mag > 60) {
+        rejected = true
+      } else {
+        const cap = Math.max(150, Math.min(this.width, this.height) * 0.6)
+        if (mag > cap) rejected = true
+      }
     }
-    const cap = Math.max(150, Math.min(this.width, this.height) * 0.6)
-    if (mag > cap) {
+    if (rejected) {
       this.recordDiag('move', mx, my, sinceClick, false)
       return
     }
@@ -323,6 +332,20 @@ export class GridshotEngine {
     this.lastClickTs = performance.now()
     this.recordDiag('down', e.movementX, e.movementY, 0, true)
     if (this.phase === 'playing') this.handleShot()
+    // 鼠标锁定丢失后（如按了 Esc），点击画面重新锁定
+    if (
+      this.settings.pointerLock &&
+      !this.pointerLocked &&
+      document.pointerLockElement !== this.canvas &&
+      (this.phase === 'playing' || this.phase === 'countdown')
+    ) {
+      try {
+        const p = this.canvas.requestPointerLock && this.canvas.requestPointerLock()
+        if (p && p.catch) p.catch(() => {})
+      } catch {
+        /* ignore */
+      }
+    }
   }
 
   handleShot() {
